@@ -261,12 +261,25 @@ public:
         refreshLabel();
     }
 
+    void setLabelScale(qreal scale)
+    {
+        if (scale == labelScale)
+        {
+            return;
+        }
+        prepareGeometryChange();
+        labelScale = scale;
+        updateHitShape();
+        update();
+    }
+
     void updatePosition()
     {
         prepareGeometryChange();
         setPos(first.pos());
         const QPointF end = second.pos() - first.pos();
         centerline = QPainterPath();
+        trackHitShape = QPainterPath();
         hitShape = QPainterPath();
         samples.clear();
         labelRect = QRectF();
@@ -302,7 +315,7 @@ public:
         QPainterPathStroker stroker;
         stroker.setWidth(hitWidth);
         stroker.setCapStyle(Qt::FlatCap);
-        hitShape = stroker.createStroke(centerline);
+        trackHitShape = stroker.createStroke(centerline);
 
         const qreal labelWidth = std::min<qreal>(154, chord - 2 * nodeRadius - 5);
         if (labelWidth >= 40)
@@ -318,10 +331,8 @@ public:
                 middle.ry() -= 11;
             }
             labelRect = {middle.x() - labelWidth / 2, middle.y() - 10, labelWidth, 20};
-            QPainterPath labelShape;
-            labelShape.addRoundedRect(labelRect, 6, 6);
-            hitShape = hitShape.united(labelShape);
         }
+        updateHitShape();
         update();
     }
 
@@ -394,8 +405,10 @@ private:
     };
 
     QPainterPath centerline;
+    QPainterPath trackHitShape;
     QPainterPath hitShape;
     QRectF labelRect;
+    qreal labelScale = 1;
     std::vector<TrackPoint> samples;
     qreal length = 0;
     std::vector<WaterSpan> water;
@@ -453,8 +466,33 @@ private:
         painter.drawPath(path);
     }
 
+    QTransform labelTransform() const
+    {
+        const qreal x = labelRect.left() > pointAt(length / 2).x()
+            ? labelRect.left() : labelRect.center().x();
+        const qreal y = labelRect.center().y();
+        QTransform transform;
+        transform.translate(x, y);
+        transform.scale(labelScale, labelScale);
+        transform.translate(-x, -y);
+        return transform;
+    }
+
+    void updateHitShape()
+    {
+        hitShape = trackHitShape;
+        if (!labelRect.isEmpty())
+        {
+            QPainterPath labelShape;
+            labelShape.addRoundedRect(labelRect, 6, 6);
+            hitShape = hitShape.united(labelTransform().map(labelShape));
+        }
+    }
+
     void paintLabel(QPainter& painter) const
     {
+        painter.save();
+        painter.setWorldTransform(labelTransform(), true);
         QFont font = painter.font();
         font.setPixelSize(12);
         font.setBold(inspected);
@@ -471,6 +509,7 @@ private:
         painter.drawRoundedRect(rect, 5, 5);
         painter.setPen(inspected ? accent : QColor("#cfc0b0"));
         painter.drawText(rect, Qt::AlignCenter, painter.fontMetrics().elidedText(label, Qt::ElideRight, width - 7));
+        painter.restore();
     }
 
     void paintFlow(QPainter& painter, const WaterSpan& span) const
@@ -553,6 +592,7 @@ public:
     bool editing = false;
     std::function<void(QPointF)> addNode;
     std::function<void()> cancel;
+    std::function<void(qreal)> labelScaleChanged;
 
     explicit GraphView(QGraphicsScene* scene) : QGraphicsView(scene)
     {
@@ -565,6 +605,13 @@ public:
         setResizeAnchor(NoAnchor);
         setMinimumSize(380, 300);
         viewport()->grabGesture(Qt::PinchGesture);
+    }
+
+    qreal channelLabelScale() const
+    {
+        const double zoomedIn = std::max(1.0, zoom);
+        const double screenScale = std::max(.85, 1.0 - .1 * (zoomedIn - 1.0));
+        return screenScale / zoomedIn; // компенсируем зум и немного уменьшаем плашку
     }
 
 protected:
@@ -741,7 +788,7 @@ protected:
     }
 
 private:
-    static constexpr QRectF startingView{0, 0, 980, 580};
+    static constexpr QRectF startingView{0, 0, 1100, 680};
     QPointF cameraCenter = startingView.center();
     QPoint lastPan;
     Qt::MouseButton panButton = Qt::NoButton;
@@ -783,6 +830,10 @@ private:
         cameraCenter = anchor + (cameraCenter - anchor) * (zoom / next);
         zoom = next;
         updateCamera();
+        if (labelScaleChanged)
+        {
+            labelScaleChanged(channelLabelScale());
+        }
     }
 
     void panBy(QPoint delta)
@@ -965,6 +1016,12 @@ public:
         layout->addWidget(message);
 
         view->addNode = [this](QPointF position) { addNode(position); };
+        view->labelScaleChanged = [this](qreal scale) {
+            for (const decltype(channels)::value_type& entry : channels)
+            {
+                entry.second->setLabelScale(scale);
+            }
+        };
         view->cancel = [this] {
             cancelTool();
             message->clear();
@@ -1073,9 +1130,12 @@ private:
 
     void loadExample()
     {
-        for (const QPointF position : {QPointF(112, 320), QPointF(490, 235), QPointF(490, 455),
-                                      QPointF(292, 115), QPointF(490, 68), QPointF(688, 115),
-                                      QPointF(868, 320)})
+        for (const QPointF position : {QPointF(85, 315), QPointF(550, 215), QPointF(550, 400),
+                                      QPointF(303, 105), QPointF(550, 65), QPointF(797, 105),
+                                      QPointF(1015, 315), QPointF(215, 506), QPointF(376, 572),
+                                      QPointF(550, 615), QPointF(724, 572), QPointF(885, 506),
+                                      QPointF(236, 328), QPointF(387, 328), QPointF(713, 328),
+                                      QPointF(864, 328), QPointF(672, 508)})
         {
             addNode(position);
         }
@@ -1091,6 +1151,24 @@ private:
         addChannel({4, 5}, {2, 5});
         addChannel({5, 6}, {3, 5});
         addChannel({1, 4}, {8, 1});
+
+        // Нижний обход и перемычка к C.
+        addChannel({0, 7}, {3, 3});
+        addChannel({7, 8}, {2, 3});
+        addChannel({8, 9}, {4, 2});
+        addChannel({9, 10}, {2, 4});
+        addChannel({10, 11}, {3, 4});
+        addChannel({6, 11}, {2, 4});
+        addChannel({2, 16}, {3, 2});
+        addChannel({9, 16}, {2, 3});
+
+        // Дополнительные подходы к B с обеих сторон.
+        addChannel({0, 12}, {4, 4});
+        addChannel({12, 13}, {2, 6});
+        addChannel({1, 13}, {3, 4});
+        addChannel({1, 14}, {3, 3});
+        addChannel({14, 15}, {2, 5});
+        addChannel({6, 15}, {4, 3});
         sender = 0;
         receiver = 6;
     }
@@ -1099,6 +1177,7 @@ private:
     {
         auto* channel = new ChannelItem(*nodes[key.first], *nodes[key.second]);
         channel->channel = data;
+        channel->setLabelScale(view->channelLabelScale());
         channel->refreshLabel();
         channels.emplace(key, channel);
         view->scene()->addItem(channel);
