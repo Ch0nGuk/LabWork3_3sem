@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="960" height="660" viewBox="0 0 960 660"
+     role="img" aria-labelledby="architecture-title architecture-description">
+  <title id="architecture-title">Архитектура программы доставки файла</title>
+  <desc id="architecture-description">
+    GUI + Application logic использует граф, планировщик маршрутов и модуль разбиения файлов.
+    Планировщик передаёт рабочий граф поиску путей. Поиск возвращает набор
+    оптимальных путей, а планировщик передаёт маршруты модулю разбиения файлов.
+  </desc>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 12 12" refX="10" refY="6"
+            markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M1.5 1.5 10 6 1.5 10.5" fill="none" stroke="#435d72"
+            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      .connection {
+        fill: none;
+        stroke: #435d72;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        marker-end: url(#arrowhead);
+      }
+      .component {
+        fill: #f4f8fb;
+        stroke: #526d83;
+        stroke-width: 1.65;
+      }
+      .component-main {
+        fill: #e8f1f7;
+        stroke: #345d7d;
+      }
+      .name, .relation {
+        font-family: "DejaVu Sans", Arial, sans-serif;
+      }
+      .name {
+        fill: #172b3e;
+        font-size: 23px;
+        font-weight: 600;
+        text-anchor: middle;
+      }
+      .relation {
+        fill: #435d72;
+        font-size: 17px;
+        text-anchor: middle;
+      }
+    </style>
+  </defs>
+
+  <rect width="960" height="660" fill="#fff"/>
+
+  <g id="connections">
+    <path id="gui-to-graph" class="connection" d="M290 107 C248 129 203 166 177 209"/>
+    <path id="gui-to-planner" class="connection" d="M409 119 C394 187 392 259 404 328"/>
+    <path id="gui-to-splitter" class="connection" d="M546 103 C600 121 654 158 687 194"/>
+    <path id="planner-to-splitter" class="connection" d="M540 359 C603 352 651 328 679 299"/>
+    <path id="planner-to-search" class="connection" d="M332 424 C292 465 280 515 319 552"/>
+    <path id="search-to-planner" class="connection" d="M490 554 C529 519 546 471 500 421"/>
+  </g>
+
+  <g id="components">
+    <g id="gui">
+      <ellipse class="component component-main" cx="410" cy="80" rx="171" ry="38"/>
+      <text class="name" x="410" y="88">GUI + Application logic</text>
+    </g>
+    <g id="graph">
+      <ellipse class="component" cx="160" cy="251" rx="104" ry="40"/>
+      <text class="name" x="160" y="259">Граф</text>
+    </g>
+    <g id="splitter">
+      <ellipse class="component" cx="735" cy="247" rx="160" ry="54"/>
+      <text class="name" x="735" y="242">Модуль разбиения<tspan x="735" dy="28">файлов</tspan></text>
+    </g>
+    <g id="planner">
+      <ellipse class="component component-main" cx="404" cy="380" rx="148" ry="51"/>
+      <text class="name" x="404" y="375">Планировщик<tspan x="404" dy="28">маршрутов</tspan></text>
+    </g>
+    <g id="path-search">
+      <ellipse class="component" cx="404" cy="581" rx="112" ry="43"/>
+      <text class="name" x="404" y="589">Поиск путей</text>
+    </g>
+  </g>
+
+  <g id="labels" class="relation">
+    <text x="197" y="124">использует</text>
+    <text x="458" y="225">использует</text>
+    <text x="630" y="112">использует</text>
+    <text x="660" y="365">передаёт<tspan x="660" dy="23">маршруты</tspan></text>
+    <text x="215" y="472">передаёт<tspan x="215" dy="23">рабочий граф</tspan></text>
+    <text x="638" y="470">передаёт набор<tspan x="638" dy="23">оптимальных путей</tspan></text>
+  </g>
+</svg>
