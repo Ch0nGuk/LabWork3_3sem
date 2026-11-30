@@ -18,6 +18,11 @@
 !/Sequence/
 !/Sequence/*.h
 
+!/GUI/
+!/GUI/CMakeLists.txt
+!/GUI/*.cpp
+!/GUI/*.h
+
 !/architecture.svg
 !/output/
 !/output/pdf/
